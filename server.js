@@ -361,6 +361,35 @@ res.status(500).json({
 }
 });
 
+// ========================================
+// DEENET PAYMENT STATUS API
+// ========================================
+
+app.get("/api/payments/:id/status", (req, res) => {
+const paymentId = Number(req.params.id);
+
+if (!Number.isSafeInteger(paymentId) || paymentId < 1) {
+return res.status(400).json({
+error: "Invalid payment reference."
+});
+}
+
+const payment = db.prepare("SELECT id, amount, status, created_at FROM payments WHERE id = ?").get(paymentId);
+
+if (!payment) {
+return res.status(404).json({
+error: "Payment not found."
+});
+}
+
+res.json({
+paymentId: payment.id,
+amount: payment.amount,
+status: payment.status,
+createdAt: payment.created_at
+});
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log("DEENET running on port ${PORT}");
 });
