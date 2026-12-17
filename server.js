@@ -740,5 +740,5 @@ res.status(502).json({
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-console.log("DEENET running on port ${PORT}");
+console.log(`DEENET running on port ${PORT}`);
 });
