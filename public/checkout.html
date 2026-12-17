@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d0a">
+  <title>DEENET | Checkout</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">DEE<span>NET</span></a>
+    <a class="admin-link" href="index.html#packages">Back to packages</a>
+  </header>  <main class="checkout-container">
+    <section class="checkout-card">
+      <p class="eyebrow">SECURE CHECKOUT</p>
+      <h1>Almost connected.</h1>
+      <p class="checkout-intro">
+        Confirm your internet package and enter the phone number
+        you want to use for M-PESA payment.
+      </p>  <div class="checkout-summary">
+    <p>YOUR SELECTED PACKAGE</p>
+    <h2 id="plan-name">Loading package...</h2>
+    <div class="checkout-price" id="plan-price">—</div>
+    <p id="plan-duration"></p>
+  </div>
+
+  <form id="checkout-form">
+    <label for="phone">M-PESA phone number</label>
+    <input
+      id="phone"
+      type="tel"
+      inputmode="tel"
+      autocomplete="tel"
+      placeholder="07XXXXXXXX"
+      maxlength="13"
+      required
+    >
+
+    <p class="checkout-note">
+      Enter the number that should receive the M-PESA payment prompt.
+      You will approve the payment using your M-PESA PIN.
+    </p>
+
+    <button type="submit" id="pay-button">
+      Continue to payment
+    </button>
+    <p id="checkout-message" role="status"></p>
+  </form>
+
+  <p class="security-note">DEENET will never ask you for your M-PESA PIN.</p>
+</section>
+
+  </main>  <script src="checkout.js"></script></body>
+</html>
