@@ -486,6 +486,218 @@ createdAt: payment.created_at
 });
 });
 
+// ========================================
+// DEENET: VERIFY PAYMENT AND ACTIVATE PLAN
+// ========================================
+
+app.post("/api/payments/:id/verify", async (req, res) => {
+try {
+if (process.env.DARAJA_ENABLED !== "true") {
+return res.status(503).json({
+error: "M-PESA verification is disabled."
+});
+}
+
+const paymentId = Number(req.params.id);
+
+if (!Number.isSafeInteger(paymentId) || paymentId < 1) {
+  return res.status(400).json({
+    error: "Invalid payment reference."
+  });
+}
+
+const payment = db.prepare(`
+  SELECT
+    p.id,
+    p.amount,
+    p.status,
+    p.checkout_request_id,
+    p.mpesa_receipt,
+    p.customer_id,
+    p.package_id,
+    p.callback_phone,
+    c.phone,
+    pkg.duration_minutes
+  FROM payments p
+  JOIN customers c ON c.id = p.customer_id
+  JOIN packages pkg ON pkg.id = p.package_id
+  WHERE p.id = ?
+`).get(paymentId);
+
+if (!payment) {
+  return res.status(404).json({
+    error: "Payment not found."
+  });
+}
+
+if (payment.status === "paid") {
+  return res.json({
+    success: true,
+    status: "paid",
+    message: "Payment already verified."
+  });
+}
+
+if (payment.status === "review") {
+  return res.status(409).json({
+    error: "Payment requires administrator review."
+  });
+}
+
+if (!["pending", "callback_received"].includes(payment.status)) {
+  return res.status(409).json({
+    error: "This payment cannot be verified."
+  });
+}
+
+if (!payment.checkout_request_id) {
+  return res.status(409).json({
+    error: "No Safaricom checkout reference exists."
+  });
+}
+
+const { token, baseUrl } = await getDarajaToken();
+
+const timestamp = getDarajaTimestamp();
+const shortcode = process.env.DARAJA_SHORTCODE;
+
+const password = Buffer.from(
+  shortcode + process.env.DARAJA_PASSKEY + timestamp
+).toString("base64");
+
+const queryResponse = await fetch(
+  baseUrl + "/mpesa/stkpushquery/v1/query",
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: payment.checkout_request_id
+    })
+  }
+);
+
+const result = await queryResponse.json();
+
+if (!queryResponse.ok) {
+  throw new Error(
+    result.errorMessage || "Safaricom verification unavailable."
+  );
+}
+
+if (String(result.ResultCode) !== "0") {
+  if (String(result.ResultCode) === "1032" ||
+      String(result.ResultCode) === "1037") {
+    db.prepare(`
+      UPDATE payments
+      SET status = 'failed'
+      WHERE id = ? AND status IN ('pending', 'callback_received')
+    `).run(paymentId);
+
+    return res.json({
+      success: false,
+      status: "failed",
+      message: "Payment was cancelled or timed out."
+    });
+  }
+
+  if (result.ResultCode !== undefined) {
+    db.prepare(`
+      UPDATE payments
+      SET status = 'failed'
+      WHERE id = ? AND status IN ('pending', 'callback_received')
+    `).run(paymentId);
+
+    return res.json({
+      success: false,
+      status: "failed",
+      message: result.ResultDesc || "Payment was not successful."
+    });
+  }
+
+  return res.status(502).json({
+    error: result.errorMessage ||
+      result.ResponseDescription ||
+      "Safaricom has not confirmed the result yet."
+  });
+}
+
+// Do not activate a transaction whose callback details
+// were previously flagged as mismatched.
+const freshPayment = db.prepare(
+  "SELECT * FROM payments WHERE id = ?"
+).get(paymentId);
+
+if (freshPayment.status === "review") {
+  return res.status(409).json({
+    error: "Payment requires administrator review."
+  });
+}
+
+const activate = db.transaction(() => {
+  if (freshPayment.mpesa_receipt) {
+    const duplicate = db.prepare(`
+      SELECT id FROM payments
+      WHERE mpesa_receipt = ? AND id != ?
+    `).get(freshPayment.mpesa_receipt, paymentId);
+
+    if (duplicate) {
+      db.prepare(`
+        UPDATE payments SET status = 'review' WHERE id = ?
+      `).run(paymentId);
+
+      throw new Error("Duplicate M-PESA receipt detected.");
+    }
+  }
+
+  const now = new Date();
+  const expiry = new Date(
+    now.getTime() + payment.duration_minutes * 60000
+  );
+
+  db.prepare(`
+    UPDATE payments
+    SET status = 'paid'
+    WHERE id = ?
+  `).run(paymentId);
+
+  db.prepare(`
+    INSERT INTO subscriptions
+    (customer_id, package_id, starts_at, expires_at, status)
+    VALUES (?, ?, ?, ?, 'active')
+  `).run(
+    payment.customer_id,
+    payment.package_id,
+    now.toISOString(),
+    expiry.toISOString()
+  );
+});
+
+activate();
+
+console.log("DEENET subscription activated:", paymentId);
+
+res.json({
+  success: true,
+  status: "paid",
+  message: "Payment verified and subscription activated."
+});
+
+} catch (error) {
+console.error("Payment verification error:", error.message);
+
+res.status(502).json({
+  error: error.message || "Payment verification failed."
+});
+
+}
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log("DEENET running on port ${PORT}");
 });
