@@ -759,6 +759,114 @@ res.status(502).json({
 }
 });
 
+// ========================================
+// DEENET VOUCHER REDEMPTION API
+// ========================================
+
+app.post("/api/vouchers/redeem", (req, res) => {
+  try {
+    const code = String(req.body.code || "")
+      .trim()
+      .toUpperCase();
+
+    if (!code || code.length > 50) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a valid voucher code."
+      });
+    }
+
+    const redeemVoucher = db.transaction(() => {
+      const voucher = db.prepare(`
+        SELECT
+          v.id,
+          v.package_id,
+          p.name,
+          p.duration_minutes
+        FROM vouchers v
+        JOIN packages p ON p.id = v.package_id
+        WHERE v.code = ?
+          AND v.status = 'unused'
+          AND p.active = 1
+      `).get(code);
+
+      if (!voucher) {
+        return { error: "Invalid, used, or unavailable voucher." };
+      }
+
+      db.prepare(`
+        INSERT INTO customers (session_id)
+        VALUES (?)
+        ON CONFLICT(session_id) DO NOTHING
+      `).run(req.sessionID);
+
+      const customer = db.prepare(`
+        SELECT id
+        FROM customers
+        WHERE session_id = ?
+      `).get(req.sessionID);
+
+      const update = db.prepare(`
+        UPDATE vouchers
+        SET status = 'used',
+            customer_id = ?,
+            redeemed_at = ?
+        WHERE id = ?
+          AND status = 'unused'
+      `).run(
+        customer.id,
+        new Date().toISOString(),
+        voucher.id
+      );
+
+      if (update.changes !== 1) {
+        return { error: "This voucher has already been redeemed." };
+      }
+
+      const now = new Date();
+      const expiry = new Date(
+        now.getTime() + voucher.duration_minutes * 60000
+      );
+
+      db.prepare(`
+        INSERT INTO subscriptions
+        (customer_id, package_id, starts_at, expires_at, status)
+        VALUES (?, ?, ?, ?, 'active')
+      `).run(
+        customer.id,
+        voucher.package_id,
+        now.toISOString(),
+        expiry.toISOString()
+      );
+
+      return {
+        success: true,
+        packageName: voucher.name,
+        expiresAt: expiry.toISOString()
+      };
+    });
+
+    const result = redeemVoucher();
+
+    if (result.error) {
+      return res.status(400).json({
+        success: false,
+        error: result.error
+      });
+    }
+
+    res.json(result);
+
+  } catch (error) {
+    console.error("Voucher redemption error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      error: "Voucher redemption failed. Please try again."
+    });
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log(`DEENET running on port ${PORT}`);
 });
