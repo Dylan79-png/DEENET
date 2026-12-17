@@ -103,6 +103,264 @@ const packages = db.prepare("SELECT id, name, price, duration_minutes FROM packa
 res.json(packages);
 });
 
+// ========================================
+// DEENET M-PESA STK PUSH API
+// ========================================
+
+function normalizeMpesaPhone(phone) {
+let number = String(phone).replace(/[\s+-]/g, "");
+
+if (number.startsWith("0")) {
+number = "254" + number.slice(1);
+}
+
+if (!/^254(7|1)\d{8}$/.test(number)) {
+throw new Error("Invalid Kenyan phone number");
+}
+
+return number;
+}
+
+function getDarajaTimestamp() {
+const parts = new Intl.DateTimeFormat("en-GB", {
+timeZone: "Africa/Nairobi",
+year: "numeric",
+month: "2-digit",
+day: "2-digit",
+hour: "2-digit",
+minute: "2-digit",
+second: "2-digit",
+hourCycle: "h23"
+}).formatToParts(new Date());
+
+const values = {};
+parts.forEach(part => {
+values[part.type] = part.value;
+});
+
+return values.year + values.month + values.day +
+values.hour + values.minute + values.second;
+}
+
+async function getDarajaToken() {
+const production =
+process.env.DARAJA_ENV === "production";
+
+const baseUrl = production
+? "https://api.safaricom.co.ke"
+: "https://sandbox.safaricom.co.ke";
+
+const credentials = Buffer.from(
+process.env.DARAJA_CONSUMER_KEY + ":" +
+process.env.DARAJA_CONSUMER_SECRET
+).toString("base64");
+
+const response = await fetch(
+baseUrl + "/oauth/v1/generate?grant_type=client_credentials",
+{
+headers: {
+Authorization: "Basic " + credentials
+}
+}
+);
+
+const data = await response.json();
+
+if (!response.ok || !data.access_token) {
+throw new Error("Daraja authentication failed");
+}
+
+return { token: data.access_token, baseUrl };
+}
+
+// Request an STK Push
+app.post("/api/payments/stkpush", async (req, res) => {
+try {
+if (process.env.DARAJA_ENABLED !== "true") {
+return res.status(503).json({
+error: "M-PESA payments are currently disabled."
+});
+}
+
+const { packageId, phone } = req.body;
+
+const plan = db.prepare(`
+  SELECT id, name, price, duration_minutes
+  FROM packages
+  WHERE id = ? AND active = 1
+`).get(Number(packageId));
+
+if (!plan) {
+  return res.status(404).json({
+    error: "Package not found."
+  });
+}
+
+const amount = Number(plan.price);
+
+if (!Number.isSafeInteger(amount) || amount < 1) {
+  return res.status(400).json({
+    error: "Package price must be a whole KSh amount."
+  });
+}
+
+const mpesaPhone = normalizeMpesaPhone(phone);
+
+const required = [
+  "DARAJA_CONSUMER_KEY",
+  "DARAJA_CONSUMER_SECRET",
+  "DARAJA_SHORTCODE",
+  "DARAJA_PASSKEY",
+  "DARAJA_CALLBACK_URL"
+];
+
+for (const key of required) {
+  if (!process.env[key]) {
+    throw new Error("Missing Daraja configuration: " + key);
+  }
+}
+
+if (!process.env.DARAJA_CALLBACK_URL.startsWith("https://")) {
+  throw new Error("Daraja callback must use HTTPS.");
+}
+
+const customerResult = db.prepare(`
+  INSERT INTO customers (phone)
+  VALUES (?)
+  ON CONFLICT(phone) DO NOTHING
+`).run(mpesaPhone);
+
+const customer = db.prepare(
+  "SELECT id FROM customers WHERE phone = ?"
+).get(mpesaPhone);
+
+const paymentResult = db.prepare(`
+  INSERT INTO payments
+  (customer_id, package_id, amount, method, status)
+  VALUES (?, ?, ?, 'mpesa', 'pending')
+`).run(customer.id, plan.id, amount);
+
+const paymentId = paymentResult.lastInsertRowid;
+
+const { token, baseUrl } = await getDarajaToken();
+
+const timestamp = getDarajaTimestamp();
+
+const shortcode = process.env.DARAJA_SHORTCODE;
+
+const password = Buffer.from(
+  shortcode + process.env.DARAJA_PASSKEY + timestamp
+).toString("base64");
+
+const stkResponse = await fetch(
+  baseUrl + "/mpesa/stkpush/v1/processrequest",
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      TransactionType:
+        process.env.DARAJA_TRANSACTION_TYPE ||
+        "CustomerBuyGoodsOnline",
+      Amount: amount,
+      PartyA: mpesaPhone,
+      PartyB: shortcode,
+      PhoneNumber: mpesaPhone,
+      CallBackURL: process.env.DARAJA_CALLBACK_URL,
+      AccountReference: "DEENET-" + paymentId,
+      TransactionDesc: "DEENET Internet Package"
+    })
+  }
+);
+
+const result = await stkResponse.json();
+
+if (!stkResponse.ok || result.ResponseCode !== "0") {
+  db.prepare(
+    "UPDATE payments SET status = 'failed' WHERE id = ?"
+  ).run(paymentId);
+
+  throw new Error(
+    result.errorMessage ||
+    result.ResponseDescription ||
+    "STK Push request failed"
+  );
+}
+
+db.prepare(`
+  UPDATE payments
+  SET checkout_request_id = ?
+  WHERE id = ?
+`).run(result.CheckoutRequestID, paymentId);
+
+res.json({
+  success: true,
+  message: "STK Push request submitted.",
+  paymentId,
+  checkoutRequestId: result.CheckoutRequestID
+});
+
+} catch (error) {
+console.error("STK Push error:", error.message);
+
+res.status(400).json({
+  error: error.message || "Unable to start payment."
+});
+
+}
+});
+
+// Receive Safaricom payment callbacks
+app.post("/api/payments/callback", (req, res) => {
+try {
+const callback = req.body?.Body?.stkCallback;
+
+if (!callback || !callback.CheckoutRequestID) {
+  return res.status(400).json({
+    ResultCode: 1,
+    ResultDesc: "Invalid callback"
+  });
+}
+
+const status =
+  Number(callback.ResultCode) === 0
+    ? "callback_received"
+    : "failed";
+
+db.prepare(`
+  UPDATE payments
+  SET status = ?
+  WHERE checkout_request_id = ?
+    AND status = 'pending'
+`).run(status, callback.CheckoutRequestID);
+
+console.log(
+  "DEENET payment callback:",
+  callback.CheckoutRequestID,
+  status
+);
+
+res.json({
+  ResultCode: 0,
+  ResultDesc: "Callback received successfully"
+});
+
+} catch (error) {
+console.error("Payment callback error:", error.message);
+
+res.status(500).json({
+  ResultCode: 1,
+  ResultDesc: "Callback processing failed"
+});
+
+}
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log("DEENET running on port ${PORT}");
 });
