@@ -967,6 +967,65 @@ app.post("/api/admin/logout", (req, res) => {
   });
 });
 
+
+// ========================================
+// DEENET ADMIN DASHBOARD API
+// ========================================
+
+function requireAdmin(req, res, next) {
+  if (req.session?.adminAuthenticated !== true) {
+    return res.status(401).json({
+      error: "Administrator login required."
+    });
+  }
+
+  next();
+}
+
+app.get("/api/admin/stats", requireAdmin, (req, res) => {
+  try {
+    const now = new Date().toISOString();
+
+    const customers = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM customers
+    `).get().total;
+
+    const activeSubscriptions = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM subscriptions
+      WHERE status = 'active'
+        AND expires_at > ?
+    `).get(now).total;
+
+    const pendingPayments = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM payments
+      WHERE status IN ('pending', 'callback_received')
+    `).get().total;
+
+    const revenue = db.prepare(`
+      SELECT COALESCE(SUM(amount), 0) AS total
+      FROM payments
+      WHERE status = 'paid'
+    `).get().total;
+
+    res.json({
+      customers,
+      activeSubscriptions,
+      pendingPayments,
+      revenue
+    });
+
+  } catch (error) {
+    console.error("Dashboard statistics error:", error.message);
+
+    res.status(500).json({
+      error: "Unable to load dashboard statistics."
+    });
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log(`DEENET running on port ${PORT}`);
 });
