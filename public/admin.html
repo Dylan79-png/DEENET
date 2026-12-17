@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b09">
+  <title>DEENET | Admin Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body {
+      background: #080b09;
+      color: #f4f7f5;
+    }
+
+    .admin-wrapper {
+      width: min(1100px, 92%);
+      margin: 40px auto;
+    }
+
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 35px;
+    }
+
+    .admin-header h1 span {
+      color: #2ecc71;
+    }
+
+    .admin-label {
+      color: #2ecc71;
+      font-size: 12px;
+      letter-spacing: 2px;
+    }
+
+    .admin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 18px;
+      margin: 25px 0;
+    }
+
+    .admin-card {
+      background: #111713;
+      border: 1px solid #26352b;
+      border-radius: 14px;
+      padding: 22px;
+    }
+
+    .admin-card p {
+      color: #a4b2a8;
+    }
+
+    .admin-value {
+      font-size: 27px;
+      font-weight: bold;
+      color: #2ecc71;
+      margin-top: 12px;
+    }
+
+    .admin-section {
+      background: #111713;
+      border: 1px solid #26352b;
+      border-radius: 14px;
+      padding: 24px;
+      margin-top: 22px;
+    }
+
+    .admin-section h2 {
+      margin-top: 0;
+    }
+
+    .admin-note {
+      color: #a4b2a8;
+      line-height: 1.7;
+    }
+
+    .admin-link {
+      display: inline-block;
+      margin-top: 12px;
+      color: #2ecc71;
+      text-decoration: none;
+    }
+
+    .admin-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="admin-wrapper">
+
+    <header class="admin-header">
+      <div>
+        <p class="admin-label">DEENET CONTROL CENTRE</p>
+        <h1>Admin <span>Dashboard</span></h1>
+        <p class="admin-note">Manage your Wi-Fi business from one place.</p>
+      </div>
+
+      <a href="index.html" class="admin-link">← Customer website</a>
+    </header>
+
+    <section class="admin-grid">
+
+      <article class="admin-card">
+        <p>Total customers</p>
+        <div class="admin-value">—</div>
+        <small>Awaiting live dashboard connection</small>
+      </article>
+
+      <article class="admin-card">
+        <p>Active subscriptions</p>
+        <div class="admin-value">—</div>
+        <small>Awaiting live dashboard connection</small>
+      </article>
+
+      <article class="admin-card">
+        <p>Pending payments</p>
+        <div class="admin-value">—</div>
+        <small>Awaiting live dashboard connection</small>
+      </article>
+
+      <article class="admin-card">
+        <p>Revenue</p>
+        <div class="admin-value">—</div>
+        <small>Awaiting live dashboard connection</small>
+      </article>
+
+    </section>
+
+    <section class="admin-section">
+      <h2>Voucher management</h2>
+      <p class="admin-note">
+        Generate voucher codes, assign internet packages,
+        and monitor voucher redemption.
+      </p>
+      <p>Management tools are being connected.</p>
+    </section>
+
+    <section class="admin-section">
+      <h2>Package management</h2>
+      <p class="admin-note">
+        Manage internet plans, prices, durations and availability.
+      </p>
+      <p>Management tools are being connected.</p>
+    </section>
+
+    <section class="admin-section">
+      <h2>Payment records</h2>
+      <p class="admin-note">
+        Monitor M-PESA transactions, payment confirmations
+        and transactions requiring review.
+      </p>
+      <p>Payment records will appear here once the secure admin API is connected.</p>
+    </section>
+
+    <section class="admin-section">
+      <h2>Network status</h2>
+      <p class="admin-note">
+        MikroTik connection and active Wi-Fi sessions
+        will be displayed here.
+      </p>
+      <p>Router integration is still pending.</p>
+    </section>
+
+  </main>
+</body>
+  </html>
+  
