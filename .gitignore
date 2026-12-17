@@ -1,0 +1,35 @@
+Dependencies
+
+node_modules/
+
+Private environment settings
+
+.env
+.env.*
+
+Allow the example configuration file
+
+!.env.example
+
+Database files
+
+*.db
+*.sqlite
+*.sqlite3
+*-shm
+*-wal
+
+Logs
+
+.log
+npm-debug.log
+
+System files
+
+.DS_Store
+Thumbs.db
+
+Temporary files
+
+tmp/
+temp/
