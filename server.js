@@ -937,6 +937,36 @@ app.post("/api/admin/login", async (req, res) => {
   }
 });
 
+
+// Check administrator session
+app.get("/api/admin/session", (req, res) => {
+  res.json({
+    authenticated: req.session.adminAuthenticated === true
+  });
+});
+
+// Administrator logout
+app.post("/api/admin/logout", (req, res) => {
+  if (!req.session) {
+    return res.json({ success: true });
+  }
+
+  req.session.destroy(error => {
+    if (error) {
+      return res.status(500).json({
+        error: "Unable to log out."
+      });
+    }
+
+    res.clearCookie("connect.sid");
+
+    res.json({
+      success: true,
+      message: "Logged out successfully."
+    });
+  });
+});
+
 app.listen(PORT, "0.0.0.0", () => {
 console.log(`DEENET running on port ${PORT}`);
 });
