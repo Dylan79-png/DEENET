@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b09">
+  <title>DEENET | Admin Login</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #080b09;
+      color: #f4f7f5;
+      padding: 20px;
+    }
+
+    .login-card {
+      width: min(420px, 100%);
+      background: #111713;
+      border: 1px solid #26352b;
+      border-radius: 18px;
+      padding: 32px;
+    }
+
+    .login-card h1 span {
+      color: #2ecc71;
+    }
+
+    .login-card p {
+      color: #a4b2a8;
+    }
+
+    .login-card label {
+      display: block;
+      margin: 22px 0 8px;
+    }
+
+    .login-card input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #34453a;
+      border-radius: 9px;
+      background: #080b09;
+      color: white;
+      font-size: 16px;
+    }
+
+    .login-card button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      border: 0;
+      border-radius: 9px;
+      background: #2ecc71;
+      color: #071009;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #login-message {
+      margin-top: 16px;
+      color: #ff7777;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <p>DEENET CONTROL CENTRE</p>
+    <h1>Admin <span>Login</span></h1>
+    <p>Sign in to manage your Wi-Fi network.</p>
+
+    <form id="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username"
+        autocomplete="username" required>
+
+      <label for="password">Password</label>
+      <input id="password" name="password"
+        type="password" autocomplete="current-password"
+        required>
+
+      <button type="submit">Sign in</button>
+      <p id="login-message" role="alert"></p>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById("login-form");
+    const message = document.getElementById("login-message");
+    const button = form.querySelector("button");
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      button.disabled = true;
+      message.textContent = "Signing in...";
+
+      try {
+        const response = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: form.username.value,
+            password: form.password.value
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Login failed.");
+        }
+
+        window.location.href = "admin.html";
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
