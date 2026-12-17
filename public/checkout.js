@@ -69,14 +69,15 @@ payButton.disabled = true;
 
 async function monitorPayment(paymentId) {
 checkoutMessage.textContent =
-"Waiting for Safaricom to confirm your payment...";
+"Waiting for Safaricom to process your payment...";
 
 const deadline = Date.now() + 120000;
 
 while (Date.now() < deadline) {
-await new Promise(resolve => setTimeout(resolve, 4000));
+await new Promise(resolve => setTimeout(resolve, 5000));
 
 try {
+  // First check DEENET's payment record.
   const response = await fetch(
     `/api/payments/${encodeURIComponent(paymentId)}/status`,
     { cache: "no-store" }
@@ -85,6 +86,13 @@ try {
   if (!response.ok) continue;
 
   const payment = await response.json();
+
+  if (payment.status === "paid") {
+    checkoutMessage.textContent =
+      "Payment verified! Your subscription has been activated.";
+    payButton.textContent = "Payment successful";
+    return;
+  }
 
   if (payment.status === "failed") {
     checkoutMessage.textContent =
@@ -95,26 +103,55 @@ try {
     return;
   }
 
-  if (payment.status === "callback_received") {
+  if (payment.status === "review") {
     checkoutMessage.textContent =
-      "Safaricom has sent a payment response. DEENET is awaiting transaction verification.";
+      "Your payment needs administrator review. Please contact DEENET.";
     return;
   }
 
-  if (payment.status === "paid") {
+  // Ask Safaricom directly about pending transactions.
+  if (["pending", "callback_received"].includes(payment.status)) {
+    const verification = await fetch(
+      `/api/payments/${encodeURIComponent(paymentId)}/verify`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        }
+      }
+    );
+
+    const result = await verification.json();
+
+    if (result.status === "paid") {
+      checkoutMessage.textContent =
+        "Payment verified! Your subscription has been activated.";
+      payButton.textContent = "Payment successful";
+      return;
+    }
+
+    if (result.status === "failed") {
+      checkoutMessage.textContent =
+        result.message || "Payment was unsuccessful.";
+      payButton.disabled = false;
+      payButton.textContent = "Try again";
+      paymentInProgress = false;
+      return;
+    }
+
     checkoutMessage.textContent =
-      "Payment verified! Your internet activation is being processed.";
-    return;
+      "Still checking your payment. Please wait...";
   }
 
 } catch (error) {
-  // Keep checking if the connection briefly drops.
+  checkoutMessage.textContent =
+    "Connection interrupted. Retrying payment check...";
 }
 
 }
 
 checkoutMessage.textContent =
-"Payment confirmation is taking longer than expected. Please check again shortly. Do not pay a second time until you confirm the first transaction.";
+"Confirmation is taking longer than expected. Please don't pay again yet. Your transaction may still be processing.";
 }
 
 checkoutForm.addEventListener("submit", async event => {
