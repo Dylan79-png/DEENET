@@ -370,3 +370,136 @@ footer {
 padding: 25px 7%;
 }
 }
+/* DEENET CHECKOUT */
+
+.checkout-container {
+min-height: calc(100vh - 76px);
+display: grid;
+place-items: center;
+padding: 45px 20px;
+background:
+radial-gradient(ellipse at 50% 20%, rgba(46,204,113,.12), transparent 60%),
+var(--bg);
+}
+
+.checkout-card {
+width: 100%;
+max-width: 480px;
+padding: 38px;
+background: var(--panel);
+border: 1px solid var(--border);
+border-radius: 16px;
+box-shadow: 0 20px 70px rgba(0,0,0,.3);
+}
+
+.checkout-card h1 {
+font-size: 34px;
+letter-spacing: -1.5px;
+margin-bottom: 10px;
+}
+
+.checkout-intro {
+color: var(--muted);
+font-size: 13px;
+margin-bottom: 25px;
+}
+
+.checkout-summary {
+background: rgba(46,204,113,.07);
+border: 1px solid rgba(46,204,113,.2);
+border-radius: 10px;
+padding: 20px;
+margin-bottom: 25px;
+}
+
+.checkout-summary > p:first-child {
+color: var(--green);
+font-size: 10px;
+font-weight: 800;
+letter-spacing: 1.5px;
+}
+
+.checkout-summary h2 {
+font-size: 20px;
+margin-top: 8px;
+}
+
+.checkout-price {
+color: var(--green-light);
+font-size: 32px;
+font-weight: 900;
+margin: 8px 0;
+}
+
+.checkout-summary p:last-child {
+color: var(--muted);
+font-size: 12px;
+}
+
+.checkout-card label {
+display: block;
+font-size: 13px;
+font-weight: 700;
+margin-bottom: 9px;
+}
+
+.checkout-card input {
+width: 100%;
+padding: 15px;
+background: #080d0a;
+color: white;
+border: 1px solid var(--border);
+border-radius: 8px;
+outline: none;
+font-size: 16px;
+}
+
+.checkout-card input:focus {
+border-color: var(--green);
+}
+
+.checkout-note {
+color: var(--muted);
+font-size: 11px;
+margin: 12px 0 18px;
+}
+
+.checkout-card button {
+width: 100%;
+padding: 15px;
+border: none;
+border-radius: 8px;
+background: var(--green);
+color: #07130b;
+font-size: 14px;
+font-weight: 900;
+cursor: pointer;
+}
+
+.checkout-card button:disabled {
+opacity: .5;
+cursor: not-allowed;
+}
+
+#checkout-message {
+font-size: 12px;
+margin-top: 12px;
+color: var(--green-light);
+}
+
+.security-note {
+text-align: center;
+color: var(--muted);
+font-size: 11px;
+margin-top: 22px;
+}
+
+@media (max-width: 500px) {
+.checkout-card {
+padding: 25px 20px;
+}
+
+.checkout-card h1 {
+font-size: 29px;
+}
+  }
