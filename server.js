@@ -639,32 +639,58 @@ if (freshPayment.status === "review") {
   });
 }
 
+
 const activate = db.transaction(() => {
-  if (freshPayment.mpesa_receipt) {
+  const current = db.prepare(`
+    SELECT status, mpesa_receipt
+    FROM payments
+    WHERE id = ?
+  `).get(paymentId);
+
+  if (!current) return "not_eligible";
+
+  if (current.status === "paid") {
+    return "already_paid";
+  }
+
+  if (!["pending", "callback_received"].includes(current.status)) {
+    return "not_eligible";
+  }
+
+  if (current.mpesa_receipt) {
     const duplicate = db.prepare(`
-      SELECT id FROM payments
-      WHERE mpesa_receipt = ? AND id != ?
-    `).get(freshPayment.mpesa_receipt, paymentId);
+      SELECT id
+      FROM payments
+      WHERE mpesa_receipt = ?
+        AND id != ?
+    `).get(current.mpesa_receipt, paymentId);
 
     if (duplicate) {
       db.prepare(`
-        UPDATE payments SET status = 'review' WHERE id = ?
+        UPDATE payments
+        SET status = 'review'
+        WHERE id = ?
       `).run(paymentId);
 
-      throw new Error("Duplicate M-PESA receipt detected.");
+      return "review";
     }
+  }
+
+  const claim = db.prepare(`
+    UPDATE payments
+    SET status = 'paid'
+    WHERE id = ?
+      AND status IN ('pending', 'callback_received')
+  `).run(paymentId);
+
+  if (claim.changes !== 1) {
+    return "not_eligible";
   }
 
   const now = new Date();
   const expiry = new Date(
     now.getTime() + payment.duration_minutes * 60000
   );
-
-  db.prepare(`
-    UPDATE payments
-    SET status = 'paid'
-    WHERE id = ?
-  `).run(paymentId);
 
   db.prepare(`
     INSERT INTO subscriptions
@@ -676,9 +702,24 @@ const activate = db.transaction(() => {
     now.toISOString(),
     expiry.toISOString()
   );
+
+  return "activated";
 });
 
-activate();
+const activationResult = activate();
+
+if (activationResult === "review") {
+  return res.status(409).json({
+    status: "review",
+    error: "Duplicate M-PESA receipt detected. Administrator review required."
+  });
+}
+
+if (activationResult === "not_eligible") {
+  return res.status(409).json({
+    error: "Payment was already processed or is no longer eligible."
+  });
+}
 
 console.log("DEENET subscription activated:", paymentId);
 
