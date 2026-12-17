@@ -67,6 +67,56 @@ payButton.disabled = true;
 }
 }
 
+async function monitorPayment(paymentId) {
+checkoutMessage.textContent =
+"Waiting for Safaricom to confirm your payment...";
+
+const deadline = Date.now() + 120000;
+
+while (Date.now() < deadline) {
+await new Promise(resolve => setTimeout(resolve, 4000));
+
+try {
+  const response = await fetch(
+    `/api/payments/${encodeURIComponent(paymentId)}/status`,
+    { cache: "no-store" }
+  );
+
+  if (!response.ok) continue;
+
+  const payment = await response.json();
+
+  if (payment.status === "failed") {
+    checkoutMessage.textContent =
+      "Payment failed or was cancelled. You can try again.";
+    payButton.disabled = false;
+    payButton.textContent = "Try again";
+    paymentInProgress = false;
+    return;
+  }
+
+  if (payment.status === "callback_received") {
+    checkoutMessage.textContent =
+      "Safaricom has sent a payment response. DEENET is awaiting transaction verification.";
+    return;
+  }
+
+  if (payment.status === "paid") {
+    checkoutMessage.textContent =
+      "Payment verified! Your internet activation is being processed.";
+    return;
+  }
+
+} catch (error) {
+  // Keep checking if the connection briefly drops.
+}
+
+}
+
+checkoutMessage.textContent =
+"Payment confirmation is taking longer than expected. Please check again shortly. Do not pay a second time until you confirm the first transaction.";
+}
+
 checkoutForm.addEventListener("submit", async event => {
 event.preventDefault();
 
@@ -85,15 +135,12 @@ return;
 paymentInProgress = true;
 payButton.disabled = true;
 payButton.textContent = "Sending payment request...";
-checkoutMessage.textContent =
-"Contacting the DEENET payment server...";
+checkoutMessage.textContent = "Contacting DEENET payment server...";
 
 try {
 const response = await fetch("/api/payments/stkpush", {
 method: "POST",
-headers: {
-"Content-Type": "application/json"
-},
+headers: { "Content-Type": "application/json" },
 body: JSON.stringify({
 packageId: selectedPackage.id,
 phone
@@ -106,10 +153,13 @@ if (!response.ok || !result.success) {
   throw new Error(result.error || "Payment request failed.");
 }
 
-checkoutMessage.textContent =
-  "Payment prompt requested. Check your phone and follow the M-PESA instructions.";
+if (!result.paymentId) {
+  throw new Error("Payment reference was not returned.");
+}
 
 payButton.textContent = "Payment request sent";
+
+await monitorPayment(result.paymentId);
 
 } catch (error) {
 checkoutMessage.textContent = error.message;
