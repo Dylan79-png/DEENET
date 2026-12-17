@@ -315,7 +315,27 @@ res.status(400).json({
 }
 });
 
-// Receive Safaricom payment callbacks
+// ========================================
+// DEENET PAYMENT CALLBACK VALIDATION
+// ========================================
+
+// Add fields for Safaricom transaction details.
+// These checks make the migration safe to run again.
+const paymentColumns = db.pragma("table_info(payments)");
+const existingColumns = paymentColumns.map(column => column.name);
+
+if (!existingColumns.includes("mpesa_receipt")) {
+db.exec("ALTER TABLE payments ADD COLUMN mpesa_receipt TEXT");
+}
+
+if (!existingColumns.includes("mpesa_transaction_date")) {
+db.exec("ALTER TABLE payments ADD COLUMN mpesa_transaction_date TEXT");
+}
+
+if (!existingColumns.includes("callback_phone")) {
+db.exec("ALTER TABLE payments ADD COLUMN callback_phone TEXT");
+}
+
 app.post("/api/payments/callback", (req, res) => {
 try {
 const callback = req.body?.Body?.stkCallback;
@@ -327,23 +347,99 @@ if (!callback || !callback.CheckoutRequestID) {
   });
 }
 
-const status =
-  Number(callback.ResultCode) === 0
-    ? "callback_received"
-    : "failed";
+const payment = db.prepare(`
+  SELECT
+    payments.id,
+    payments.amount,
+    payments.status,
+    customers.phone
+  FROM payments
+  JOIN customers
+    ON customers.id = payments.customer_id
+  WHERE payments.checkout_request_id = ?
+`).get(callback.CheckoutRequestID);
 
+if (!payment) {
+  console.warn("Unknown DEENET payment callback");
+  return res.json({
+    ResultCode: 0,
+    ResultDesc: "Callback received"
+  });
+}
+
+// Do not process an already-handled payment again.
+if (payment.status !== "pending") {
+  return res.json({
+    ResultCode: 0,
+    ResultDesc: "Callback already processed"
+  });
+}
+
+if (Number(callback.ResultCode) !== 0) {
+  db.prepare(`
+    UPDATE payments
+    SET status = 'failed'
+    WHERE id = ? AND status = 'pending'
+  `).run(payment.id);
+
+  return res.json({
+    ResultCode: 0,
+    ResultDesc: "Payment failure recorded"
+  });
+}
+
+const items = callback.CallbackMetadata?.Item || [];
+
+const metadata = Object.fromEntries(
+  items.map(item => [item.Name, item.Value])
+);
+
+const receivedAmount = Number(metadata.Amount);
+const receivedPhone = String(metadata.PhoneNumber || "");
+const receipt = String(metadata.MpesaReceiptNumber || "");
+const transactionDate = String(metadata.TransactionDate || "");
+
+const expectedPhone = String(payment.phone);
+
+// Check the callback details against the original order.
+if (
+  !receipt ||
+  !Number.isFinite(receivedAmount) ||
+  receivedAmount !== Number(payment.amount) ||
+  receivedPhone !== expectedPhone
+) {
+  db.prepare(`
+    UPDATE payments
+    SET status = 'review',
+        mpesa_receipt = ?,
+        callback_phone = ?
+    WHERE id = ? AND status = 'pending'
+  `).run(receipt || null, receivedPhone || null, payment.id);
+
+  console.warn("DEENET payment requires manual review:", payment.id);
+
+  return res.json({
+    ResultCode: 0,
+    ResultDesc: "Payment referred for review"
+  });
+}
+
+// Record the callback, but do not activate internet yet.
 db.prepare(`
   UPDATE payments
-  SET status = ?
-  WHERE checkout_request_id = ?
-    AND status = 'pending'
-`).run(status, callback.CheckoutRequestID);
-
-console.log(
-  "DEENET payment callback:",
-  callback.CheckoutRequestID,
-  status
+  SET status = 'callback_received',
+      mpesa_receipt = ?,
+      mpesa_transaction_date = ?,
+      callback_phone = ?
+  WHERE id = ? AND status = 'pending'
+`).run(
+  receipt,
+  transactionDate,
+  receivedPhone,
+  payment.id
 );
+
+console.log("DEENET callback recorded for payment:", payment.id);
 
 res.json({
   ResultCode: 0,
@@ -351,7 +447,7 @@ res.json({
 });
 
 } catch (error) {
-console.error("Payment callback error:", error.message);
+console.error("Callback processing error:", error.message);
 
 res.status(500).json({
   ResultCode: 1,
