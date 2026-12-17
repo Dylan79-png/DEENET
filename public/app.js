@@ -58,16 +58,19 @@ return String(value).replace(/[&<>"']/g, character => ({
 }
 
 function selectPackage(packageId) {
-const selected = Number(packageId);
+  const selected = Number(packageId);
 
-if (!Number.isInteger(selected) || selected < 1) {
-alert("Invalid package selection.");
-return;
-}
+  if (!Number.isInteger(selected) || selected < 1) {
+    alert("Invalid package selection.");
+    return;
+  }
 
-sessionStorage.setItem("deenet_selected_package", String(selected));
+  sessionStorage.setItem(
+    "deenet_selected_package",
+    String(selected)
+  );
 
-alert("Package selected! The payment screen is coming next.");
+  window.location.href = "checkout.html";
 }
 
 document.getElementById("voucher-form").addEventListener("submit", event => {
