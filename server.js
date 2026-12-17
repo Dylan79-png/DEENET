@@ -4,6 +4,7 @@ const express = require("express");
 const session = require("express-session");
 const helmet = require("helmet");
 const Database = require("better-sqlite3");
+const crypto = require("crypto");
 const path = require("path");
 
 const app = express();
@@ -106,6 +107,16 @@ insert.run("12 Hours", 30, 720);
 insert.run("24 Hours", 50, 1440);
 insert.run("7 Days", 250, 10080);
 }
+
+
+app.use((req, res, next) => {
+  if (req.path === "/admin.html" &&
+      req.session.adminAuthenticated !== true) {
+    return res.redirect("/admin-login.html");
+  }
+
+  next();
+});
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -863,6 +874,65 @@ app.post("/api/vouchers/redeem", (req, res) => {
     res.status(500).json({
       success: false,
       error: "Voucher redemption failed. Please try again."
+    });
+  }
+});
+
+
+// ========================================
+// DEENET ADMIN AUTHENTICATION
+// ========================================
+
+function safeCompare(a, b) {
+  const hashA = crypto.createHash("sha256")
+    .update(String(a)).digest();
+  const hashB = crypto.createHash("sha256")
+    .update(String(b)).digest();
+
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+app.post("/api/admin/login", async (req, res) => {
+  const { username, password } = req.body;
+
+  const expectedUsername = process.env.ADMIN_USERNAME;
+  const expectedPassword = process.env.ADMIN_PASSWORD;
+
+  if (!expectedUsername || !expectedPassword) {
+    return res.status(503).json({
+      error: "Admin login is not configured."
+    });
+  }
+
+  if (
+    !safeCompare(username || "", expectedUsername) ||
+    !safeCompare(password || "", expectedPassword)
+  ) {
+    return res.status(401).json({
+      error: "Incorrect username or password."
+    });
+  }
+
+  try {
+    await new Promise((resolve, reject) => {
+      req.session.regenerate(error => {
+        if (error) return reject(error);
+        resolve();
+      });
+    });
+
+    req.session.adminAuthenticated = true;
+
+    res.json({
+      success: true,
+      message: "Admin login successful."
+    });
+
+  } catch (error) {
+    console.error("Admin login error:", error.message);
+
+    res.status(500).json({
+      error: "Unable to complete admin login."
     });
   }
 });
