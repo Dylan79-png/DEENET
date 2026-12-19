@@ -97,7 +97,7 @@ if (!voucherColumns.some(column => column.name === "customer_id")) {
 }
 const configStore = createConfigStore(
   db,
-  process.env.SESSION_SECRET
+  process.env.CONFIG_ENCRYPTION_KEY
 );
 
 const packageCount = db.prepare(
