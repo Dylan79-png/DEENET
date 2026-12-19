@@ -11,12 +11,15 @@ let selectedPackage = null;
 let paymentInProgress = false;
 
 function formatDuration(minutes) {
-if (minutes >= 1440 && minutes % 1440 === 0) {
-return "${minutes / 1440} day(s)";
-}
-
-if (minutes >= 60 && minutes % 60 === 0) {
-return "${minutes / 60} hour(s)";
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    const d = minutes / 1440;
+    return `${d} day${d === 1 ? "" : "s"}`;
+  }
+  if (minutes >= 60 && minutes % 60 === 0) {
+    const h = minutes / 60;
+    return `${h} hour${h === 1 ? "" : "s"}`;
+  }
+  return `${minutes} minutes`;
 }
 
 return "${minutes} minutes";
