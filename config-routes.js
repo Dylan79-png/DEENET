@@ -116,7 +116,7 @@ function createConfigRouter(configStore, requireAdmin) {
           field === "mikrotikHost" ||
           field === "safaricomRouterHost"
         ) {
-          if (!net.isIP(trimmed)) {
+          if (trimmed !== "" && !net.isIP(trimmed)) {
             throw new Error(
               `${field} must be a valid IP address.`
             );
