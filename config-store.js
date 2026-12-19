@@ -1,13 +1,13 @@
 
 const crypto = require("crypto");
 
-function createConfigStore(db, sessionSecret) {
-  if (!sessionSecret || sessionSecret.length < 32) {
-    throw new Error("SESSION_SECRET must contain at least 32 characters.");
+function createConfigStore(db, encryptionSecret) {
+  if (!encryptionSecret || encryptionSecret.length < 32) {
+    throw new Error("CONFIG_ENCRYPTION_KEY must contain at least 32 characters.");
   }
 
   const encryptionKey = crypto.scryptSync(
-    sessionSecret,
+    encryptionSecret,
     "DEENET-CONFIG-ENCRYPTION",
     32
   );
