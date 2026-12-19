@@ -1,45 +1,45 @@
-
 const express = require("express");
 const net = require("node:net");
 
-const router = express.Router();
-
-const SETTINGS = {
-  businessName: {
-    key: "business.name",
-    secret: false
-  },
-  businessPhone: {
-    key: "business.phone",
-    secret: false
-  },
-  mikrotikHost: {
-    key: "mikrotik.host",
-    secret: false
-  },
-  mikrotikUsername: {
-    key: "mikrotik.username",
-    secret: false
-  },
-  mikrotikPassword: {
-    key: "mikrotik.password",
-    secret: true
-  },
-  mikrotikPort: {
-    key: "mikrotik.port",
-    secret: false
-  },
-  mikrotikEnabled: {
-    key: "mikrotik.enabled",
-    secret: false
-  },
-  safaricomRouterHost: {
-    key: "safaricom.router_host",
-    secret: false
-  }
-};
-
 function createConfigRouter(configStore, requireAdmin) {
+  const router = express.Router();
+
+  const SETTINGS = {
+    businessName: {
+      key: "business.name",
+      secret: false
+    },
+    businessPhone: {
+      key: "business.phone",
+      secret: false
+    },
+    mikrotikHost: {
+      key: "mikrotik.host",
+      secret: false
+    },
+    mikrotikUsername: {
+      key: "mikrotik.username",
+      secret: false
+    },
+    mikrotikPassword: {
+      key: "mikrotik.password",
+      secret: true
+    },
+    mikrotikPort: {
+      key: "mikrotik.port",
+      secret: false
+    },
+    mikrotikEnabled: {
+      key: "mikrotik.enabled",
+      secret: false
+    },
+    safaricomRouterHost: {
+      key: "safaricom.router_host",
+      secret: false
+    }
+  };
+
+  // GET CONFIGURATION
   router.get("/settings", requireAdmin, (req, res) => {
     const result = {};
 
@@ -57,6 +57,7 @@ function createConfigRouter(configStore, requireAdmin) {
     });
   });
 
+  // SAVE CONFIGURATION
   router.put("/settings", requireAdmin, (req, res) => {
     try {
       const settings = req.body;
@@ -72,26 +73,28 @@ function createConfigRouter(configStore, requireAdmin) {
         });
       }
 
-      const allowedFields = Object.keys(SETTINGS);
-
-      for (const field of Object.keys(settings)) {
-        if (!allowedFields.includes(field)) {
-          return res.status(400).json({
-            success: false,
-            error: `Unknown setting: ${field}`
-          });
-        }
-      }
-
-      const validated = {};
+      const entries = [];
 
       for (const [field, value] of Object.entries(settings)) {
+        const definition = SETTINGS[field];
+
+        if (!definition) {
+          throw new Error(`Unknown setting: ${field}`);
+        }
+
         if (field === "mikrotikEnabled") {
           if (typeof value !== "boolean") {
-            throw new Error("MikroTik enabled must be true or false.");
+            throw new Error(
+              "MikroTik enabled must be true or false."
+            );
           }
 
-          validated[field] = value;
+          entries.push({
+            key: definition.key,
+            value: String(value),
+            secret: false
+          });
+
           continue;
         }
 
@@ -114,7 +117,9 @@ function createConfigRouter(configStore, requireAdmin) {
           field === "safaricomRouterHost"
         ) {
           if (!net.isIP(trimmed)) {
-            throw new Error(`${field} must be a valid IP address.`);
+            throw new Error(
+              `${field} must be a valid IP address.`
+            );
           }
         }
 
@@ -126,21 +131,26 @@ function createConfigRouter(configStore, requireAdmin) {
             port < 1 ||
             port > 65535
           ) {
-            throw new Error("MikroTik port must be between 1 and 65535.");
+            throw new Error(
+              "MikroTik port must be between 1 and 65535."
+            );
           }
         }
 
-        validated[field] = trimmed;
+        entries.push({
+          key: definition.key,
+          value: trimmed,
+          secret: definition.secret
+        });
       }
 
-      const saveAll = configStoreTransaction();
-
-      saveAll(validated);
+      configStore.setMany(entries);
 
       res.json({
         success: true,
         message: "Configuration saved successfully."
       });
+
     } catch (error) {
       res.status(400).json({
         success: false,
@@ -148,21 +158,6 @@ function createConfigRouter(configStore, requireAdmin) {
       });
     }
   });
-
-  function configStoreTransaction() {
-    return configStore.setMany
-      ? configStore.setMany
-      : values => {
-          for (const [field, value] of Object.entries(values)) {
-            const definition = SETTINGS[field];
-            configStore.set(
-              definition.key,
-              value,
-              definition.secret
-            );
-          }
-        };
-  }
 
   return router;
 }
