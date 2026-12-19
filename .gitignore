@@ -21,7 +21,7 @@ Database files
 
 Logs
 
-.log
+*.log
 npm-debug.log
 
 System files
