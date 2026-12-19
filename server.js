@@ -988,6 +988,11 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+app.use(
+  "/api/admin/config",
+  createConfigRouter(configStore, requireAdmin)
+);
+
 app.get("/api/admin/stats", requireAdmin, (req, res) => {
   try {
     const now = new Date().toISOString();
