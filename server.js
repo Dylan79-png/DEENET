@@ -75,6 +75,26 @@ package_id INTEGER NOT NULL,
 status TEXT DEFAULT 'unused'
 );
 `);
+const customerColumns = db.pragma("table_info(customers)");
+
+if (!customerColumns.some(column => column.name === "session_id")) {
+  db.exec("ALTER TABLE customers ADD COLUMN session_id TEXT");
+}
+
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_session
+  ON customers(session_id)
+`);
+
+const voucherColumns = db.pragma("table_info(vouchers)");
+
+if (!voucherColumns.some(column => column.name === "redeemed_at")) {
+  db.exec("ALTER TABLE vouchers ADD COLUMN redeemed_at TEXT");
+}
+
+if (!voucherColumns.some(column => column.name === "customer_id")) {
+  db.exec("ALTER TABLE vouchers ADD COLUMN customer_id INTEGER");
+}
 const configStore = createConfigStore(
   db,
   process.env.SESSION_SECRET
