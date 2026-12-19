@@ -273,9 +273,9 @@ const customer = db.prepare(
 
 const paymentResult = db.prepare(`
   INSERT INTO payments
-  (customer_id, package_id, amount, method, status)
-  VALUES (?, ?, ?, 'mpesa', 'pending')
-`).run(customer.id, plan.id, amount);
+  (customer_id, package_id, amount, method, status, session_id)
+  VALUES (?, ?, ?, 'mpesa', 'pending', ?)
+`).run(customer.id, plan.id, amount, req.sessionID);
 
 const paymentId = paymentResult.lastInsertRowid;
 
@@ -371,6 +371,9 @@ db.exec("ALTER TABLE payments ADD COLUMN mpesa_transaction_date TEXT");
 
 if (!existingColumns.includes("callback_phone")) {
 db.exec("ALTER TABLE payments ADD COLUMN callback_phone TEXT");
+}
+if (!existingColumns.includes("session_id")) {
+  db.exec("ALTER TABLE payments ADD COLUMN session_id TEXT");
 }
 
 app.post("/api/payments/callback", (req, res) => {
@@ -553,6 +556,7 @@ const payment = db.prepare(`
     p.customer_id,
     p.package_id,
     p.callback_phone,
+    p.session_id,
     c.phone,
     pkg.duration_minutes
   FROM payments p
@@ -566,6 +570,14 @@ if (!payment) {
     error: "Payment not found."
   });
 }
+  if (
+  !payment.session_id ||
+  payment.session_id !== req.sessionID
+) {
+  return res.status(403).json({
+    error: "You are not authorized to verify this payment."
+  });
+  }
 
 if (payment.status === "paid") {
   return res.json({
