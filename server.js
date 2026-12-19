@@ -517,6 +517,14 @@ return res.status(404).json({
 error: "Payment not found."
 });
 }
+  if (
+  !payment.session_id ||
+  payment.session_id !== req.sessionID
+) {
+  return res.status(403).json({
+    error: "You are not authorized to view this payment."
+  });
+  }
 
 res.json({
 paymentId: payment.id,
