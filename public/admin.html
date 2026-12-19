@@ -89,6 +89,53 @@
     .admin-link:hover {
       text-decoration: underline;
     }
+
+    #config-form {
+  display: grid;
+  gap: 12px;
+}
+
+#config-form h3 {
+  color: #2ecc71;
+  margin: 22px 0 5px;
+}
+
+#config-form label {
+  color: #c7d2ca;
+  font-size: 14px;
+}
+
+#config-form input,
+#config-form select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #34483a;
+  border-radius: 8px;
+  background: #080b09;
+  color: #f4f7f5;
+  box-sizing: border-box;
+}
+
+#config-form button {
+  padding: 14px;
+  background: #2ecc71;
+  color: #07110a;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+#config-form button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+#config-message {
+  color: #2ecc71;
+  overflow-wrap: anywhere;
+}
   </style>
 </head>
 
