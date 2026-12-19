@@ -510,7 +510,7 @@ error: "Invalid payment reference."
 });
 }
 
-const payment = db.prepare("SELECT id, amount, status, created_at FROM payments WHERE id = ?").get(paymentId);
+const payment = db.prepare("SELECT id, amount, status, created_at,session_id FROM payments WHERE id = ?").get(paymentId);
 
 if (!payment) {
 return res.status(404).json({
