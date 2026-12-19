@@ -73,7 +73,10 @@ function createConfigStore(db, sessionSecret) {
   `);
 
   function set(key, value, secret = false) {
-    if (typeof key !== "string" || !/^[a-zA-Z0-9_.-]{1,100}$/.test(key)) {
+    if (
+      typeof key !== "string" ||
+      !/^[a-zA-Z0-9_.-]{1,100}$/.test(key)
+    ) {
       throw new Error("Invalid setting key.");
     }
 
@@ -87,6 +90,21 @@ function createConfigStore(db, sessionSecret) {
 
     saveStatement.run(key, storedValue, secret ? 1 : 0);
 
+    return true;
+  }
+
+  function setMany(entries) {
+    if (!Array.isArray(entries)) {
+      throw new Error("Settings must be supplied as an array.");
+    }
+
+    const saveAll = db.transaction(items => {
+      for (const item of items) {
+        set(item.key, item.value, item.secret);
+      }
+    });
+
+    saveAll(entries);
     return true;
   }
 
@@ -118,6 +136,7 @@ function createConfigStore(db, sessionSecret) {
 
   return {
     set,
+    setMany,
     get,
     getAll
   };
