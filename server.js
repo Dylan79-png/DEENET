@@ -6,6 +6,8 @@ const helmet = require("helmet");
 const Database = require("better-sqlite3");
 const crypto = require("crypto");
 const path = require("path");
+const createConfigStore = require("./config-store");
+const createConfigRouter = require("./config-routes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
