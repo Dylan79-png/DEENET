@@ -95,6 +95,10 @@ package_id INTEGER NOT NULL,
 status TEXT DEFAULT 'unused'
 );
 `);
+const configStore = createConfigStore(
+  db,
+  process.env.SESSION_SECRET
+);
 
 const packageCount = db.prepare(
 "SELECT COUNT(*) AS total FROM packages"
